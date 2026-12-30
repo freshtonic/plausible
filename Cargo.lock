@@ -122,7 +122,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "catalog-sql"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "pgtk-analyze",
  "pgtk-catalog",
@@ -669,7 +669,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "plausible"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arbitrary",
  "bumpalo",
@@ -678,7 +678,7 @@ dependencies = [
 
 [[package]]
 name = "plausible-derive"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",

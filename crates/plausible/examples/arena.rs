@@ -4,14 +4,14 @@
 //! an impl for the types of `bumpalo` here, so a small wrapper holds the box.
 
 use bumpalo::Bump;
-use plausible::{ArbitraryIn, Result, Unstructured, UnstructuredExt};
+use plausible::{Plausible, Result, Unstructured, UnstructuredExt};
 
 #[derive(Debug)]
 struct ABox<'bump, T>(#[allow(dead_code)] bumpalo::boxed::Box<'bump, T>);
 
-impl<'a, 'bump, T> ArbitraryIn<'a, &'bump Bump> for ABox<'bump, T>
+impl<'a, 'bump, T> Plausible<'a, &'bump Bump> for ABox<'bump, T>
 where
-    T: ArbitraryIn<'a, &'bump Bump>,
+    T: Plausible<'a, &'bump Bump>,
 {
     fn arbitrary_in(u: &mut Unstructured<'a>, bump: &mut &'bump Bump) -> Result<Self> {
         let value = u.arbitrary_in(bump)?;
@@ -19,8 +19,8 @@ where
     }
 }
 
-#[derive(Debug, ArbitraryIn)]
-#[arbitrary_in(context = &'bump Bump)]
+#[derive(Debug, Plausible)]
+#[plausible(context = &'bump Bump)]
 #[allow(dead_code)]
 enum Tree<'bump> {
     Leaf(u8),

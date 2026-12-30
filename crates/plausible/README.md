@@ -7,7 +7,7 @@ build at run time. `arbitrary` can give you any value of a type. `plausible` can
 that fits the tables in *this* database, the variables in *this* scope, or the users in *this* test.
 
 ```rust
-use plausible::{ArbitraryIn, Result, Unstructured, UnstructuredExt};
+use plausible::{Plausible, Result, Unstructured, UnstructuredExt};
 
 /// The context: what exists in this run.
 struct Shop {
@@ -23,20 +23,20 @@ fn coupon(u: &mut Unstructured, shop: &mut Shop) -> Result<String> {
     u.choose(&shop.coupons).cloned()
 }
 
-#[derive(Debug, ArbitraryIn)]
-#[arbitrary_in(context = Shop)]
+#[derive(Debug, Plausible)]
+#[plausible(context = Shop)]
 enum Discount {
     None,
     Percent(u8),
     // Offered only when the shop has a coupon.
-    #[arbitrary_in(when = |shop| !shop.coupons.is_empty())]
-    Coupon(#[arbitrary_in(with = coupon)] String),
+    #[plausible(when = |shop| !shop.coupons.is_empty())]
+    Coupon(#[plausible(with = coupon)] String),
 }
 
-#[derive(Debug, ArbitraryIn)]
-#[arbitrary_in(context = Shop)]
+#[derive(Debug, Plausible)]
+#[plausible(context = Shop)]
 struct Order {
-    #[arbitrary_in(with = customer)]
+    #[plausible(with = customer)]
     customer: u32,
     lines: Vec<(String, u8)>,
     discount: Discount,
@@ -56,7 +56,7 @@ assert!(!matches!(order.discount, Discount::Coupon(_)));
 There is one trait:
 
 ```rust,ignore
-pub trait ArbitraryIn<'a, C: ?Sized>: Sized {
+pub trait Plausible<'a, C: ?Sized>: Sized {
     fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self>;
 }
 ```
@@ -83,7 +83,7 @@ pub trait ArbitraryIn<'a, C: ?Sized>: Sized {
 | Field | `default` | Uses `Default::default()`. |
 | Field | `value = expression` | Uses that value. |
 
-Write each as `#[arbitrary_in(...)]`. Fields are generated in the order that you declare them.
+Write each as `#[plausible(...)]`. Fields are generated in the order that you declare them.
 
 For a type of another crate that has only `Arbitrary`, use `plain` on the field, or the wrapper
 `Plain<T>` inside a container.

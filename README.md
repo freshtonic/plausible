@@ -4,8 +4,8 @@ Random values that make sense in context: [`arbitrary`](https://docs.rs/arbitrar
 
 | Crate | What it is |
 |---|---|
-| [`plausible`](crates/plausible) | The `ArbitraryIn` trait, and its impls for the standard library. Start with its README. |
-| [`plausible-derive`](crates/plausible-derive) | `#[derive(ArbitraryIn)]`. `plausible` re-exports it. |
+| [`plausible`](crates/plausible) | The `Plausible` trait, and its impls for the standard library. Start with its README. |
+| [`plausible-derive`](crates/plausible-derive) | `#[derive(Plausible)]`. `plausible` re-exports it. |
 | [`catalog-sql`](examples/catalog-sql) | An example, not published: `SELECT` statements that are valid in a PostgreSQL catalog. |
 
 ```sh

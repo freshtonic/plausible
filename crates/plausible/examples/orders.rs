@@ -3,7 +3,7 @@
 //! The context is the state of the shop, as the script would leave it. Each step changes it, so
 //! the next step sees the change.
 
-use plausible::{ArbitraryIn, Result, Unstructured, UnstructuredExt};
+use plausible::{Plausible, Result, Unstructured, UnstructuredExt};
 
 #[derive(Default)]
 struct Shop {
@@ -13,23 +13,23 @@ struct Shop {
     orders: u32,
 }
 
-#[derive(Debug, ArbitraryIn)]
-#[arbitrary_in(context = Shop)]
+#[derive(Debug, Plausible)]
+#[plausible(context = Shop)]
 #[allow(dead_code, reason = "only `Debug` reads the fields")]
 enum Step {
-    AddCustomer(#[arbitrary_in(with = new_customer)] u32),
-    #[arbitrary_in(when = |shop| shop.customers > 0)]
+    AddCustomer(#[plausible(with = new_customer)] u32),
+    #[plausible(when = |shop| shop.customers > 0)]
     PlaceOrder {
-        #[arbitrary_in(with = |u, shop| u.int_in_range(1..=shop.customers))]
+        #[plausible(with = |u, shop| u.int_in_range(1..=shop.customers))]
         customer: u32,
-        #[arbitrary_in(with = new_order)]
+        #[plausible(with = new_order)]
         order: u32,
-        #[arbitrary_in(with = |u, _| u.int_in_range(1..=9))]
+        #[plausible(with = |u, _| u.int_in_range(1..=9))]
         quantity: u8,
         gift: bool,
     },
-    #[arbitrary_in(when = |shop| !shop.unpaid.is_empty())]
-    Pay(#[arbitrary_in(with = pay)] u32),
+    #[plausible(when = |shop| !shop.unpaid.is_empty())]
+    Pay(#[plausible(with = pay)] u32),
 }
 
 fn new_customer(_: &mut Unstructured, shop: &mut Shop) -> Result<u32> {

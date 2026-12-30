@@ -19,7 +19,7 @@
 //! statements do not test implicit coercion or the choice between overloads. There are no
 //! polymorphic, variadic or set-returning functions, and only `SELECT`.
 use pgtk_catalog::*;
-use plausible::{ArbitraryIn, Result, Unstructured, UnstructuredExt};
+use plausible::{Plausible, Result, Unstructured, UnstructuredExt};
 use std::collections::BTreeMap;
 use std::fmt::{self, Display, Formatter};
 
@@ -167,33 +167,33 @@ struct Expr {
 }
 
 /// The literal comes first: it is the choice when the bytes run out.
-#[derive(Debug, Clone, ArbitraryIn)]
-#[arbitrary_in(context = SqlCx<'_, '_>)]
+#[derive(Debug, Clone, Plausible)]
+#[plausible(context = SqlCx<'_, '_>)]
 enum ExprKind {
     Lit(Literal),
-    #[arbitrary_in(when = SqlCx::has_column)]
+    #[plausible(when = SqlCx::has_column)]
     Col(ColumnRef),
-    #[arbitrary_in(when = SqlCx::has_op)]
+    #[plausible(when = SqlCx::has_op)]
     Op(OpCall),
-    #[arbitrary_in(when = SqlCx::has_func)]
+    #[plausible(when = SqlCx::has_func)]
     Func(FuncCall),
-    #[arbitrary_in(when = SqlCx::has_cast)]
+    #[plausible(when = SqlCx::has_cast)]
     Cast(CastExpr),
-    #[arbitrary_in(when = SqlCx::nest_bool)]
-    And(#[arbitrary_in(with = same)] Expr, #[arbitrary_in(with = same)] Expr),
-    #[arbitrary_in(when = SqlCx::nest_bool)]
-    IsNull(#[arbitrary_in(with = any_expr)] Expr),
-    #[arbitrary_in(when = SqlCx::can_nest)]
+    #[plausible(when = SqlCx::nest_bool)]
+    And(#[plausible(with = same)] Expr, #[plausible(with = same)] Expr),
+    #[plausible(when = SqlCx::nest_bool)]
+    IsNull(#[plausible(with = any_expr)] Expr),
+    #[plausible(when = SqlCx::can_nest)]
     Case {
-        #[arbitrary_in(with = boolean)]
+        #[plausible(with = boolean)]
         when: Expr,
-        #[arbitrary_in(with = same)]
+        #[plausible(with = same)]
         then: Expr,
-        #[arbitrary_in(with = same)]
+        #[plausible(with = same)]
         or: Expr,
     },
-    #[arbitrary_in(when = SqlCx::can_subquery)]
-    Scalar(#[arbitrary_in(with = scalar)] Query),
+    #[plausible(when = SqlCx::can_subquery)]
+    Scalar(#[plausible(with = scalar)] Query),
 }
 
 fn same<'a>(u: &mut Unstructured<'a>, cx: &mut SqlCx) -> Result<Expr> {
@@ -217,7 +217,7 @@ fn scalar<'a>(u: &mut Unstructured<'a>, cx: &mut SqlCx) -> Result<Query> {
 
 #[derive(Debug, Clone)]
 struct Literal(String);
-impl<'a, 'i, 'cat> ArbitraryIn<'a, SqlCx<'i, 'cat>> for Literal {
+impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for Literal {
     fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
         let cat = cx.ix.cat;
         let text = match (&cat[cx.want].kind, cat.as_builtin(cx.want)) {
@@ -251,7 +251,7 @@ impl<'a, 'i, 'cat> ArbitraryIn<'a, SqlCx<'i, 'cat>> for Literal {
 
 #[derive(Debug, Clone)]
 struct ColumnRef(String, String);
-impl<'a, 'i, 'cat> ArbitraryIn<'a, SqlCx<'i, 'cat>> for ColumnRef {
+impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for ColumnRef {
     fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
         let c: Vec<_> = cx.columns().filter(|c| c.2 == cx.want).collect();
         let (t, c, _) = *u.choose(&c)?;
@@ -265,7 +265,7 @@ struct OpCall {
     left: Option<Expr>,
     right: Expr,
 }
-impl<'a, 'i, 'cat> ArbitraryIn<'a, SqlCx<'i, 'cat>> for OpCall {
+impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for OpCall {
     fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
         let o = &cx.ix.cat[*u.choose(&cx.ix.ops[&cx.want])?];
         Ok(OpCall {
@@ -288,7 +288,7 @@ impl FuncCall {
         Ok(FuncCall { name: format!("{}.{}", q(&cx.ix.cat[f.schema].name), q(&f.name)), args })
     }
 }
-impl<'a, 'i, 'cat> ArbitraryIn<'a, SqlCx<'i, 'cat>> for FuncCall {
+impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for FuncCall {
     fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
         let h = *u.choose(&cx.ix.funcs[&cx.want])?;
         Self::of(u, cx, h)
@@ -297,7 +297,7 @@ impl<'a, 'i, 'cat> ArbitraryIn<'a, SqlCx<'i, 'cat>> for FuncCall {
 
 #[derive(Debug, Clone)]
 struct CastExpr(Expr, String);
-impl<'a, 'i, 'cat> ArbitraryIn<'a, SqlCx<'i, 'cat>> for CastExpr {
+impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for CastExpr {
     fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
         let (to, from) = (cx.want, *u.choose(&cx.ix.casts[&cx.want])?);
         Ok(CastExpr(cx.expr(u, from)?, TypeName(cx.ix.cat, to).to_string()))
@@ -339,7 +339,7 @@ impl Query {
     }
 }
 
-impl<'a, 'i, 'cat> ArbitraryIn<'a, SqlCx<'i, 'cat>> for Query {
+impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for Query {
     /// FROM first, although SQL writes it second: it decides what everything else can say.
     fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
         let row = cx.want_row.take();

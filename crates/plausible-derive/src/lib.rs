@@ -11,42 +11,42 @@ use syn::{
     LitStr, Result, Token, Type, WherePredicate, parse_macro_input, parse_quote,
 };
 
-/// Derives `ArbitraryIn`.
+/// Derives `Plausible`.
 ///
 /// Fields are generated in the order that you declare them, so a field can depend on what an
 /// earlier field wrote to the context.
 ///
 /// # On the type
 ///
-/// - `#[arbitrary_in(context = Type)]`: the context. Without it, the type works in every context,
+/// - `#[plausible(context = Type)]`: the context. Without it, the type works in every context,
 ///   and so must each of its fields. The context can use lifetimes that the type does not have,
 ///   and it can leave them out: `context = Scope<'_>`.
-/// - `#[arbitrary_in(bound = "T: MyBound")]`: replaces the bound `T: ArbitraryIn<...>` that the
+/// - `#[plausible(bound = "T: MyBound")]`: replaces the bound `T: Plausible<...>` that the
 ///   derive puts on each type parameter. `bound = ""` gives no bounds.
 ///
 /// # On a variant
 ///
-/// - `#[arbitrary_in(when = condition)]`: offers the variant only when the condition, a
+/// - `#[plausible(when = condition)]`: offers the variant only when the condition, a
 ///   `Fn(&Context) -> bool`, is true.
-/// - `#[arbitrary_in(skip)]`: never generates the variant.
+/// - `#[plausible(skip)]`: never generates the variant.
 ///
 /// If no variant is possible, the result is `Error::IncorrectFormat`.
 ///
 /// # On a field
 ///
-/// - `#[arbitrary_in(with = function)]`: calls a function or a closure,
+/// - `#[plausible(with = function)]`: calls a function or a closure,
 ///   `FnOnce(&mut Unstructured, &mut Context) -> Result<Field>`.
-/// - `#[arbitrary_in(plain)]`: uses the `Arbitrary` impl of the field, without the context.
-/// - `#[arbitrary_in(default)]`: uses `Default::default()`.
-/// - `#[arbitrary_in(value = expression)]`: uses that value.
-#[proc_macro_derive(ArbitraryIn, attributes(arbitrary_in))]
-pub fn derive_arbitrary_in(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+/// - `#[plausible(plain)]`: uses the `Arbitrary` impl of the field, without the context.
+/// - `#[plausible(default)]`: uses `Default::default()`.
+/// - `#[plausible(value = expression)]`: uses that value.
+#[proc_macro_derive(Plausible, attributes(plausible))]
+pub fn derive_plausible(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     expand(parse_macro_input!(input as DeriveInput))
         .unwrap_or_else(Error::into_compile_error)
         .into()
 }
 
-/// One option of an `#[arbitrary_in(...)]` attribute.
+/// One option of an `#[plausible(...)]` attribute.
 enum Opt {
     Context(Type),
     Bound(Vec<WherePredicate>),
@@ -86,7 +86,7 @@ impl Parse for Opt {
 /// The options of an item, each with the place to report an error.
 fn options(attrs: &[Attribute]) -> Result<Vec<(Span, Opt)>> {
     let mut all = Vec::new();
-    for attr in attrs.iter().filter(|a| a.path().is_ident("arbitrary_in")) {
+    for attr in attrs.iter().filter(|a| a.path().is_ident("plausible")) {
         attr.parse_args_with(|input: ParseStream| {
             while !input.is_empty() {
                 all.push((input.span(), input.parse()?));
@@ -172,7 +172,7 @@ fn expand(input: DeriveInput) -> Result<TokenStream> {
     add_lifetimes(&mut generics, &lifetimes.used);
     let params: Vec<Ident> = input.generics.type_params().map(|p| p.ident.clone()).collect();
     let bounds = bound.unwrap_or_else(|| {
-        params.iter().map(|p| parse_quote!(#p: ::plausible::ArbitraryIn<'__arb, #cx>)).collect()
+        params.iter().map(|p| parse_quote!(#p: ::plausible::Plausible<'__arb, #cx>)).collect()
     });
     if !bounds.is_empty() {
         generics.make_where_clause().predicates.extend(bounds);
@@ -194,7 +194,7 @@ fn expand(input: DeriveInput) -> Result<TokenStream> {
     let (_, type_generics, _) = input.generics.split_for_impl();
     Ok(quote! {
         #[automatically_derived]
-        impl #impl_generics ::plausible::ArbitraryIn<'__arb, #cx> for #name #type_generics #where_clause {
+        impl #impl_generics ::plausible::Plausible<'__arb, #cx> for #name #type_generics #where_clause {
             fn arbitrary_in(
                 __u: &mut ::plausible::Unstructured<'__arb>,
                 __cx: &mut #cx,
@@ -301,7 +301,7 @@ fn field(field: &syn::Field, cx: &Type) -> Result<TokenStream> {
     // The span puts "cannot be generated in the context" on the type of the field.
     Ok(source.unwrap_or_else(|| {
         quote::quote_spanned!(syn::spanned::Spanned::span(ty)=>
-            <#ty as ::plausible::ArbitraryIn<'__arb, #cx>>::arbitrary_in(__u, __cx)?)
+            <#ty as ::plausible::Plausible<'__arb, #cx>>::arbitrary_in(__u, __cx)?)
     }))
 }
 
@@ -316,33 +316,33 @@ mod tests {
     #[test]
     fn refuses_misplaced_and_conflicting_options() {
         let e = error(parse_quote!(
-            #[arbitrary_in(when = f)]
+            #[plausible(when = f)]
             struct S;
         ));
         assert_eq!(e, "a type accepts only `context` and `bound`");
         let e = error(parse_quote!(
             enum E {
-                #[arbitrary_in(plain)]
+                #[plausible(plain)]
                 A,
             }
         ));
         assert_eq!(e, "a variant accepts only `when` and `skip`");
         let e = error(parse_quote!(
             struct S {
-                #[arbitrary_in(skip)]
+                #[plausible(skip)]
                 a: u8,
             }
         ));
         assert_eq!(e, "a field accepts only `with`, `plain`, `default` and `value`");
         let e = error(parse_quote!(
             struct S {
-                #[arbitrary_in(plain, default)]
+                #[plausible(plain, default)]
                 a: u8,
             }
         ));
         assert_eq!(e, "this conflicts with an earlier option");
         let e = error(parse_quote!(
-            #[arbitrary_in(contxt = C)]
+            #[plausible(contxt = C)]
             struct S;
         ));
         assert_eq!(e, "unknown option `contxt`");
@@ -358,7 +358,7 @@ mod tests {
         );
         let e = error(parse_quote!(
             enum E {
-                #[arbitrary_in(skip)]
+                #[plausible(skip)]
                 A,
             }
         ));

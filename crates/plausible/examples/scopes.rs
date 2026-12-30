@@ -4,7 +4,7 @@
 //! The context holds three things that most generators of code need: what is in scope, the type
 //! that is wanted here, and a depth limit.
 
-use plausible::{ArbitraryIn, Result, Unstructured, UnstructuredExt};
+use plausible::{Plausible, Result, Unstructured, UnstructuredExt};
 use std::fmt::{self, Display, Formatter};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -39,22 +39,22 @@ impl Scope {
     }
 }
 
-#[derive(ArbitraryIn)]
-#[arbitrary_in(context = Scope)]
+#[derive(Plausible)]
+#[plausible(context = Scope)]
 enum Expr {
     // A leaf comes first: it is the choice when the bytes run out.
-    #[arbitrary_in(when = |cx| cx.want == Ty::Int)]
+    #[plausible(when = |cx| cx.want == Ty::Int)]
     Int(u8),
-    #[arbitrary_in(when = |cx| cx.want == Ty::Bool)]
+    #[plausible(when = |cx| cx.want == Ty::Bool)]
     Bool(bool),
-    #[arbitrary_in(when = |cx| cx.candidates().next().is_some())]
-    Variable(#[arbitrary_in(with = variable)] String),
-    #[arbitrary_in(when = |cx| cx.wants(Ty::Int))]
-    Add(#[arbitrary_in(with = int)] Box<Expr>, #[arbitrary_in(with = int)] Box<Expr>),
-    #[arbitrary_in(when = |cx| cx.wants(Ty::Bool))]
-    Less(#[arbitrary_in(with = int)] Box<Expr>, #[arbitrary_in(with = int)] Box<Expr>),
-    #[arbitrary_in(when = |cx| cx.wants(Ty::Bool))]
-    Not(#[arbitrary_in(with = boolean)] Box<Expr>),
+    #[plausible(when = |cx| cx.candidates().next().is_some())]
+    Variable(#[plausible(with = variable)] String),
+    #[plausible(when = |cx| cx.wants(Ty::Int))]
+    Add(#[plausible(with = int)] Box<Expr>, #[plausible(with = int)] Box<Expr>),
+    #[plausible(when = |cx| cx.wants(Ty::Bool))]
+    Less(#[plausible(with = int)] Box<Expr>, #[plausible(with = int)] Box<Expr>),
+    #[plausible(when = |cx| cx.wants(Ty::Bool))]
+    Not(#[plausible(with = boolean)] Box<Expr>),
 }
 
 fn int(u: &mut Unstructured, cx: &mut Scope) -> Result<Box<Expr>> {
@@ -75,7 +75,7 @@ enum Stmt {
     If(Box<Expr>, Vec<Stmt>),
 }
 
-impl<'a> ArbitraryIn<'a, Scope> for Stmt {
+impl<'a> Plausible<'a, Scope> for Stmt {
     fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut Scope) -> Result<Self> {
         if cx.depth > 1 && u.ratio(1, 3)? {
             let condition = boolean(u, cx)?;

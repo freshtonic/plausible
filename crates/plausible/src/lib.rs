@@ -5,7 +5,7 @@ mod impls;
 pub use arbitrary;
 pub use arbitrary::{Arbitrary, Error, Result, Unstructured};
 #[cfg(feature = "derive")]
-pub use plausible_derive::ArbitraryIn;
+pub use plausible_derive::Plausible;
 
 /// A type whose values can be generated from unstructured bytes, given a context `C`.
 ///
@@ -20,13 +20,13 @@ pub use plausible_derive::ArbitraryIn;
 /// generate in an inner scope, change the context, generate, and change it back.
 ///
 /// ```
-/// use plausible::{ArbitraryIn, Result, Unstructured, UnstructuredExt};
+/// use plausible::{Plausible, Result, Unstructured, UnstructuredExt};
 ///
 /// struct Catalog { tables: Vec<String> }
 ///
 /// struct Table(String);
 ///
-/// impl<'a> ArbitraryIn<'a, Catalog> for Table {
+/// impl<'a> Plausible<'a, Catalog> for Table {
 ///     fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut Catalog) -> Result<Self> {
 ///         Ok(Table(u.choose(&cx.tables)?.clone()))
 ///     }
@@ -47,11 +47,11 @@ pub use plausible_derive::ArbitraryIn;
 /// gives [`Error::NotEnoughData`], so that it cannot recurse forever.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be generated in the context `{C}`",
-    label = "needs `ArbitraryIn<'_, {C}>`",
-    note = "if `{Self}` implements `Arbitrary`, put `#[arbitrary_in(plain)]` on the field, or use `Plain<{Self}>`",
-    note = "if this is a derive, name the context on the type: `#[arbitrary_in(context = MyContext)]`"
+    label = "needs `Plausible<'_, {C}>`",
+    note = "if `{Self}` implements `Arbitrary`, put `#[plausible(plain)]` on the field, or use `Plain<{Self}>`",
+    note = "if this is a derive, name the context on the type: `#[plausible(context = MyContext)]`"
 )]
-pub trait ArbitraryIn<'a, C: ?Sized>: Sized {
+pub trait Plausible<'a, C: ?Sized>: Sized {
     /// Generates a value of `Self` that makes sense in `cx`.
     fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self>;
 }
@@ -66,14 +66,14 @@ pub trait UnstructuredExt<'a>: sealed::Sealed {
     /// Generates a value in a context: [`Unstructured::arbitrary`], with a context.
     fn arbitrary_in<T, C>(&mut self, cx: &mut C) -> Result<T>
     where
-        T: ArbitraryIn<'a, C>,
+        T: Plausible<'a, C>,
         C: ?Sized;
 
     /// Generates a collection, one element at a time. It ends at random, or when the bytes run
     /// out: [`Unstructured::arbitrary_iter`], with a context.
     fn arbitrary_collection_in<T, C, B>(&mut self, cx: &mut C) -> Result<B>
     where
-        T: ArbitraryIn<'a, C>,
+        T: Plausible<'a, C>,
         C: ?Sized,
         B: FromIterator<T>;
 }
@@ -81,7 +81,7 @@ pub trait UnstructuredExt<'a>: sealed::Sealed {
 impl<'a> UnstructuredExt<'a> for Unstructured<'a> {
     fn arbitrary_in<T, C>(&mut self, cx: &mut C) -> Result<T>
     where
-        T: ArbitraryIn<'a, C>,
+        T: Plausible<'a, C>,
         C: ?Sized,
     {
         T::arbitrary_in(self, cx)
@@ -89,7 +89,7 @@ impl<'a> UnstructuredExt<'a> for Unstructured<'a> {
 
     fn arbitrary_collection_in<T, C, B>(&mut self, cx: &mut C) -> Result<B>
     where
-        T: ArbitraryIn<'a, C>,
+        T: Plausible<'a, C>,
         C: ?Sized,
         B: FromIterator<T>,
     {
@@ -105,11 +105,11 @@ impl<'a> UnstructuredExt<'a> for Unstructured<'a> {
 /// Uses a type that has only [`Arbitrary`] in any context. The context is ignored.
 ///
 /// A blanket impl for each `Arbitrary` type would conflict with the impls for the containers, so
-/// this step is explicit. On a field of a derived type, use `#[arbitrary_in(plain)]` instead.
+/// this step is explicit. On a field of a derived type, use `#[plausible(plain)]` instead.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Plain<T>(pub T);
 
-impl<'a, C: ?Sized, T: Arbitrary<'a>> ArbitraryIn<'a, C> for Plain<T> {
+impl<'a, C: ?Sized, T: Arbitrary<'a>> Plausible<'a, C> for Plain<T> {
     fn arbitrary_in(u: &mut Unstructured<'a>, _: &mut C) -> Result<Self> {
         T::arbitrary(u).map(Plain)
     }

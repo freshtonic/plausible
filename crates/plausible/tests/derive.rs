@@ -1,6 +1,6 @@
 //! What the derive generates.
 
-use plausible::{Arbitrary, ArbitraryIn, Error, Plain, Result, Unstructured, UnstructuredExt};
+use plausible::{Arbitrary, Error, Plain, Plausible, Result, Unstructured, UnstructuredExt};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Bytes with no pattern that a test could depend on: SplitMix64.
@@ -30,7 +30,7 @@ fn names(all: &[&str]) -> Names {
 #[derive(Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 struct Name(String);
 
-impl<'a> ArbitraryIn<'a, Names> for Name {
+impl<'a> Plausible<'a, Names> for Name {
     fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut Names) -> Result<Self> {
         let index = u.choose_index(cx.names.len())?;
         cx.picked.push(index);
@@ -40,8 +40,8 @@ impl<'a> ArbitraryIn<'a, Names> for Name {
 
 #[test]
 fn context_reaches_the_elements_of_every_container() {
-    #[derive(ArbitraryIn)]
-    #[arbitrary_in(context = Names)]
+    #[derive(Plausible)]
+    #[plausible(context = Names)]
     struct Everything {
         vec: Vec<(Name, u32)>,
         option: Option<Box<Name>>,
@@ -75,26 +75,26 @@ fn context_reaches_the_elements_of_every_container() {
 
 #[test]
 fn fields_are_generated_in_order_and_see_earlier_changes() {
-    #[derive(ArbitraryIn)]
-    #[arbitrary_in(context = Vec<u8>)]
+    #[derive(Plausible)]
+    #[plausible(context = Vec<u8>)]
     struct Declares {
-        #[arbitrary_in(with = |u, cx| { let v = u.arbitrary()?; cx.push(v); Ok(v) })]
+        #[plausible(with = |u, cx| { let v = u.arbitrary()?; cx.push(v); Ok(v) })]
         declared: u8,
-        #[arbitrary_in(with = |u, cx| u.choose(cx).copied())]
+        #[plausible(with = |u, cx| u.choose(cx).copied())]
         used: u8,
     }
     let d: Declares = Unstructured::new(&[42, 9]).arbitrary_in(&mut Vec::new()).unwrap();
     assert_eq!((d.declared, d.used), (42, 42));
 }
 
-#[derive(Debug, PartialEq, ArbitraryIn)]
-#[arbitrary_in(context = Names)]
+#[derive(Debug, PartialEq, Plausible)]
+#[plausible(context = Names)]
 enum Guarded {
-    #[arbitrary_in(when = |cx| !cx.names.is_empty())]
+    #[plausible(when = |cx| !cx.names.is_empty())]
     One(Name),
-    #[arbitrary_in(when = has_two)]
+    #[plausible(when = has_two)]
     Two(Name, Name),
-    #[arbitrary_in(skip)]
+    #[plausible(skip)]
     #[allow(dead_code)]
     Never,
 }
@@ -124,15 +124,15 @@ struct Foreign(u8);
 
 #[test]
 fn field_options_choose_the_source_of_the_value() {
-    #[derive(ArbitraryIn)]
-    #[arbitrary_in(context = Names)]
+    #[derive(Plausible)]
+    #[plausible(context = Names)]
     struct Sources {
-        #[arbitrary_in(plain)]
+        #[plausible(plain)]
         plain: Foreign,
         wrapped: Option<Plain<Foreign>>,
-        #[arbitrary_in(default)]
+        #[plausible(default)]
         default: u8,
-        #[arbitrary_in(value = 40 + 2)]
+        #[plausible(value = 40 + 2)]
         value: u8,
     }
     let s: Sources = Unstructured::new(&[5, 1, 6]).arbitrary_in(&mut names(&[])).unwrap();
@@ -143,10 +143,10 @@ fn field_options_choose_the_source_of_the_value() {
 
 #[test]
 fn without_a_context_option_a_type_works_in_every_context() {
-    #[derive(Debug, PartialEq, ArbitraryIn)]
+    #[derive(Debug, PartialEq, Plausible)]
     struct Pair<T>(T, u8);
 
-    #[derive(ArbitraryIn)]
+    #[derive(Plausible)]
     struct Empty;
 
     let mut u = Unstructured::new(&[0, 1, 2, 3]);
@@ -163,22 +163,22 @@ fn lifetimes_of_the_type_the_context_and_the_bytes_are_separate() {
     }
 
     // From the bytes.
-    #[derive(ArbitraryIn)]
+    #[derive(Plausible)]
     struct Borrows<'x> {
         text: &'x str,
         raw: &'x [u8],
     }
     // From the context: the value lives longer than the bytes.
-    #[derive(ArbitraryIn)]
-    #[arbitrary_in(context = Scope<'cat>)]
+    #[derive(Plausible)]
+    #[plausible(context = Scope<'cat>)]
     struct Ref<'cat> {
-        #[arbitrary_in(with = |u, cx| { let c: &'cat [&'static str] = cx.catalog; u.choose_index(c.len()).map(|i| &c[i]) })]
+        #[plausible(with = |u, cx| { let c: &'cat [&'static str] = cx.catalog; u.choose_index(c.len()).map(|i| &c[i]) })]
         table: &'cat &'static str,
     }
     // The type has no lifetime, and the context leaves its own out.
-    #[derive(ArbitraryIn)]
-    #[arbitrary_in(context = Scope<'_>)]
-    struct Count(#[arbitrary_in(with = |_, cx| Ok(cx.catalog.len()))] usize);
+    #[derive(Plausible)]
+    #[plausible(context = Scope<'_>)]
+    struct Count(#[plausible(with = |_, cx| Ok(cx.catalog.len()))] usize);
 
     let catalog = ["a", "b"];
     let mut scope = Scope { catalog: &catalog };
@@ -203,8 +203,8 @@ fn a_bound_replaces_the_bounds_of_the_derive() {
     impl Table for Users {
         type Key = u8;
     }
-    #[derive(ArbitraryIn)]
-    #[arbitrary_in(context = Names, bound = "T: Table, T::Key: for<'z> ArbitraryIn<'z, Names>")]
+    #[derive(Plausible)]
+    #[plausible(context = Names, bound = "T: Table, T::Key: for<'z> Plausible<'z, Names>")]
     struct Row<T: Table> {
         key: T::Key,
     }
@@ -215,7 +215,7 @@ fn a_bound_replaces_the_bounds_of_the_derive() {
 #[test]
 fn recursion_ends_when_the_bytes_do() {
     // A leaf first: the value is complete.
-    #[derive(ArbitraryIn)]
+    #[derive(Plausible)]
     enum Good {
         Leaf,
         Node(Box<Good>, Box<Good>),
@@ -230,13 +230,13 @@ fn recursion_ends_when_the_bytes_do() {
     assert_eq!(leaves(&g), 51);
 
     // Recursion first, or no choice at all: an error, not a stack overflow.
-    #[derive(Debug, ArbitraryIn)]
+    #[derive(Debug, Plausible)]
     #[allow(dead_code)]
     enum Bad {
         Node(Box<Bad>),
         Leaf,
     }
-    #[derive(Debug, ArbitraryIn)]
+    #[derive(Debug, Plausible)]
     #[allow(dead_code)]
     enum Endless {
         Only(Box<Endless>),

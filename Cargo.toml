@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = ["crates/plausible", "crates/plausible-derive", "examples/catalog-sql"]
+default-members = ["crates/plausible", "crates/plausible-derive"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+authors = ["James Sadler <freshtonic@gmail.com>"]
+license = "MIT"
+repository = "https://github.com/freshtonic/plausible"
+
+[workspace.dependencies]
+arbitrary = "1.5"
+bumpalo = { version = "3.20", features = ["boxed", "collections"] }
+pgtk-analyze = "0.10"
+pgtk-catalog = { version = "0.3", features = ["fixture", "postgres"] }
+plausible = { version = "0.1.0", path = "crates/plausible" }
+plausible-derive = { version = "0.1.0", path = "crates/plausible-derive" }
+postgres = "0.19"
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2", features = ["full", "visit-mut"] }
+
+[workspace.lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[profile.dev.build-override]
+opt-level = 3

@@ -1,0 +1,19 @@
+[package]
+name = "catalog-sql"
+description = "Random SELECT statements that are valid in one PostgreSQL catalog"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pgtk-analyze.workspace = true
+pgtk-catalog.workspace = true
+plausible.workspace = true
+postgres.workspace = true
+
+[lints]
+workspace = true

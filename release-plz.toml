@@ -1,0 +1,42 @@
+# release-plz configuration (https://release-plz.dev/docs/config).
+# Releases are run by hand: see .github/workflows/release-plz.yml.
+
+[workspace]
+dependencies_update = false
+pr_labels = ["release"]
+# Publish only from the merged release PR, never from another commit on main.
+release_always = false
+
+[changelog]
+commit_parsers = [
+  { message = "^Merge ", skip = true },
+  { message = "^chore: release", skip = true },
+  { message = "^feat", group = "added" },
+  { message = "^changed", group = "changed" },
+  { message = "^deprecated", group = "deprecated" },
+  { message = "^fix", group = "fixed" },
+  { message = "^security", group = "security" },
+  { message = "^.*", group = "other" },
+]
+
+# The derive generates code for the same version of plausible, so the two crates have one version,
+# one changelog, one tag and one GitHub release.
+[[package]]
+name = "plausible"
+changelog_include = ["plausible-derive"]
+version_group = "plausible"
+git_tag_name = "v{{ version }}"
+git_release_name = "v{{ version }}"
+
+[[package]]
+name = "plausible-derive"
+changelog_update = false
+git_tag_enable = false
+git_release_enable = false
+semver_check = false
+version_group = "plausible"
+
+[[package]]
+name = "catalog-sql"
+release = false
+publish = false

@@ -75,7 +75,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (mut shown, mut refused) = (0, 0);
     for seed in 0..count {
         let bytes = bytes(seed);
-        let query: Query = Unstructured::new(&bytes).arbitrary_in(&mut SqlCx::new(&index, 5))?;
+        let query: Query = Unstructured::new(&bytes).plausible_in(&mut SqlCx::new(&index, 5))?;
         let sql = query.to_string();
         if shown < SHOWN && (100..400).contains(&sql.len()) {
             println!("{sql};\n");

@@ -65,7 +65,7 @@ fn main() -> Result<()> {
     let mut u = Unstructured::new(&bytes);
     let mut shop = Shop::default();
     for _ in 0..12 {
-        println!("{:?}", u.arbitrary_in::<Step, _>(&mut shop)?);
+        println!("{:?}", u.plausible_in::<Step, _>(&mut shop)?);
     }
     Ok(())
 }

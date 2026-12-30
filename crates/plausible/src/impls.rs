@@ -21,7 +21,7 @@ use std::time::Duration;
 macro_rules! leaves {
     ($($ty:ty),* $(,)?) => {$(
         impl<'a, C: ?Sized> Plausible<'a, C> for $ty {
-            fn arbitrary_in(u: &mut Unstructured<'a>, _: &mut C) -> Result<Self> {
+            fn plausible_in(u: &mut Unstructured<'a>, _: &mut C) -> Result<Self> {
                 u.arbitrary()
             }
         }
@@ -79,13 +79,13 @@ leaves!(
 
 // The bytes may live longer than the borrow, so a derived type can have a lifetime of its own.
 impl<'a: 'b, 'b, C: ?Sized> Plausible<'a, C> for &'b str {
-    fn arbitrary_in(u: &mut Unstructured<'a>, _: &mut C) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, _: &mut C) -> Result<Self> {
         u.arbitrary::<&'a str>()
     }
 }
 
 impl<'a: 'b, 'b, C: ?Sized> Plausible<'a, C> for &'b [u8] {
-    fn arbitrary_in(u: &mut Unstructured<'a>, _: &mut C) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, _: &mut C) -> Result<Self> {
         u.arbitrary::<&'a [u8]>()
     }
 }
@@ -94,8 +94,8 @@ impl<'a: 'b, 'b, C: ?Sized> Plausible<'a, C> for &'b [u8] {
 macro_rules! wrappers {
     ($($ty:ident = $new:expr),* $(,)?) => {$(
         impl<'a, C: ?Sized, T: Plausible<'a, C>> Plausible<'a, C> for $ty<T> {
-            fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
-                T::arbitrary_in(u, cx).map($new)
+            fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
+                T::plausible_in(u, cx).map($new)
             }
         }
     )*};
@@ -122,20 +122,20 @@ where
     B: ToOwned + ?Sized,
     B::Owned: Plausible<'a, C>,
 {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
-        u.arbitrary_in(cx).map(Cow::Owned)
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
+        u.plausible_in(cx).map(Cow::Owned)
     }
 }
 
 impl<C: ?Sized, T: ?Sized> Plausible<'_, C> for PhantomData<T> {
-    fn arbitrary_in(_: &mut Unstructured<'_>, _: &mut C) -> Result<Self> {
+    fn plausible_in(_: &mut Unstructured<'_>, _: &mut C) -> Result<Self> {
         Ok(PhantomData)
     }
 }
 
 impl<'a, C: ?Sized, T: Plausible<'a, C>> Plausible<'a, C> for Option<T> {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
-        u.arbitrary::<bool>()?.then(|| u.arbitrary_in(cx)).transpose()
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
+        u.arbitrary::<bool>()?.then(|| u.plausible_in(cx)).transpose()
     }
 }
 
@@ -145,17 +145,17 @@ where
     T: Plausible<'a, C>,
     E: Plausible<'a, C>,
 {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
-        Ok(if u.arbitrary()? { Ok(u.arbitrary_in(cx)?) } else { Err(u.arbitrary_in(cx)?) })
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
+        Ok(if u.arbitrary()? { Ok(u.plausible_in(cx)?) } else { Err(u.plausible_in(cx)?) })
     }
 }
 
 impl<'a, C: ?Sized, T: Plausible<'a, C>> Plausible<'a, C> for Bound<T> {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
         Ok(match u.int_in_range(0..=2)? {
             0 => Bound::Unbounded,
-            1 => Bound::Included(u.arbitrary_in(cx)?),
-            _ => Bound::Excluded(u.arbitrary_in(cx)?),
+            1 => Bound::Included(u.plausible_in(cx)?),
+            _ => Bound::Excluded(u.plausible_in(cx)?),
         })
     }
 }
@@ -166,25 +166,25 @@ where
     C: ?Sized,
     T: Plausible<'a, C> + PartialOrd,
 {
-    let (a, b) = u.arbitrary_in::<(T, T), _>(cx)?;
+    let (a, b) = u.plausible_in::<(T, T), _>(cx)?;
     Ok(if b < a { (b, a) } else { (a, b) })
 }
 
 impl<'a, C: ?Sized, T: Plausible<'a, C> + PartialOrd> Plausible<'a, C> for Range<T> {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
         ordered(u, cx).map(|(start, end)| start..end)
     }
 }
 
 impl<'a, C: ?Sized, T: Plausible<'a, C> + PartialOrd> Plausible<'a, C> for RangeInclusive<T> {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
         ordered(u, cx).map(|(start, end)| start..=end)
     }
 }
 
 impl<'a, C: ?Sized, T: Plausible<'a, C>, const N: usize> Plausible<'a, C> for [T; N] {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
-        let items = (0..N).map(|_| u.arbitrary_in(cx)).collect::<Result<Vec<T>>>()?;
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
+        let items = (0..N).map(|_| u.plausible_in(cx)).collect::<Result<Vec<T>>>()?;
         match items.try_into() {
             Ok(array) => Ok(array),
             Err(_) => unreachable!("the Vec has N items"),
@@ -196,8 +196,8 @@ impl<'a, C: ?Sized, T: Plausible<'a, C>, const N: usize> Plausible<'a, C> for [T
 macro_rules! collections {
     ($($ty:ty: $bound:path),* $(,)?) => {$(
         impl<'a, C: ?Sized, T: Plausible<'a, C> + $bound> Plausible<'a, C> for $ty {
-            fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
-                u.arbitrary_collection_in::<T, _, _>(cx)
+            fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
+                u.plausible_collection_in::<T, _, _>(cx)
             }
         }
     )*};
@@ -220,8 +220,8 @@ where
     T: Plausible<'a, C> + Eq + Hash,
     S: BuildHasher + Default,
 {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
-        u.arbitrary_collection_in::<T, _, _>(cx)
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
+        u.plausible_collection_in::<T, _, _>(cx)
     }
 }
 
@@ -232,8 +232,8 @@ where
     V: Plausible<'a, C>,
     S: BuildHasher + Default,
 {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
-        u.arbitrary_collection_in::<(K, V), _, _>(cx)
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
+        u.plausible_collection_in::<(K, V), _, _>(cx)
     }
 }
 
@@ -243,8 +243,8 @@ where
     K: Plausible<'a, C> + Ord,
     V: Plausible<'a, C>,
 {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
-        u.arbitrary_collection_in::<(K, V), _, _>(cx)
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self> {
+        u.plausible_collection_in::<(K, V), _, _>(cx)
     }
 }
 
@@ -255,8 +255,8 @@ macro_rules! tuples {
         impl<'a, Cx: ?Sized, $head: Plausible<'a, Cx>, $($tail: Plausible<'a, Cx>),*>
             Plausible<'a, Cx> for ($head, $($tail,)*)
         {
-            fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut Cx) -> Result<Self> {
-                Ok(($head::arbitrary_in(u, cx)?, $($tail::arbitrary_in(u, cx)?,)*))
+            fn plausible_in(u: &mut Unstructured<'a>, cx: &mut Cx) -> Result<Self> {
+                Ok(($head::plausible_in(u, cx)?, $($tail::plausible_in(u, cx)?,)*))
             }
         }
         tuples!($($tail)*);

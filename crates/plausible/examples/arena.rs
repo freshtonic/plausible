@@ -13,8 +13,8 @@ impl<'a, 'bump, T> Plausible<'a, &'bump Bump> for ABox<'bump, T>
 where
     T: Plausible<'a, &'bump Bump>,
 {
-    fn arbitrary_in(u: &mut Unstructured<'a>, bump: &mut &'bump Bump) -> Result<Self> {
-        let value = u.arbitrary_in(bump)?;
+    fn plausible_in(u: &mut Unstructured<'a>, bump: &mut &'bump Bump) -> Result<Self> {
+        let value = u.plausible_in(bump)?;
         Ok(ABox(bumpalo::boxed::Box::new_in(value, bump)))
     }
 }
@@ -30,7 +30,7 @@ enum Tree<'bump> {
 fn main() -> Result<()> {
     let bump = Bump::new();
     let bytes = [1, 1, 0, 7, 1, 0, 3, 0, 9, 0, 5];
-    let tree: Tree = Unstructured::new(&bytes).arbitrary_in(&mut &bump)?;
+    let tree: Tree = Unstructured::new(&bytes).plausible_in(&mut &bump)?;
     println!("{tree:#?}");
     println!("{} bytes in the arena", bump.allocated_bytes());
     Ok(())

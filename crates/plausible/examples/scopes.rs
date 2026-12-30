@@ -24,7 +24,7 @@ impl Scope {
     fn expr(&mut self, u: &mut Unstructured, ty: Ty) -> Result<Box<Expr>> {
         let outer = std::mem::replace(&mut self.want, ty);
         self.depth -= 1;
-        let expr = u.arbitrary_in(self);
+        let expr = u.plausible_in(self);
         self.depth += 1;
         self.want = outer;
         expr
@@ -76,13 +76,13 @@ enum Stmt {
 }
 
 impl<'a> Plausible<'a, Scope> for Stmt {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut Scope) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut Scope) -> Result<Self> {
         if cx.depth > 1 && u.ratio(1, 3)? {
             let condition = boolean(u, cx)?;
             // The variables of the block end with the block.
             let outer = cx.variables.len();
             cx.depth -= 1;
-            let body = u.arbitrary_in(cx);
+            let body = u.plausible_in(cx);
             cx.depth += 1;
             cx.variables.truncate(outer);
             Ok(Stmt::If(condition, body?))
@@ -138,7 +138,7 @@ fn main() -> Result<()> {
     let bytes = bytes(7, 400);
     let mut u = Unstructured::new(&bytes);
     let mut cx = Scope { variables: vec![], want: Ty::Int, depth: 4 };
-    let program: Vec<Stmt> = (0..8).map(|_| u.arbitrary_in(&mut cx)).collect::<Result<_>>()?;
+    let program: Vec<Stmt> = (0..8).map(|_| u.plausible_in(&mut cx)).collect::<Result<_>>()?;
     print(&program, 0);
     Ok(())
 }

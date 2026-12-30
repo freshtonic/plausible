@@ -7,7 +7,7 @@
 //! let catalog = pgtk_catalog::fixture::pg17();
 //! let index = Index::new(&catalog, &["information_schema"]);
 //! let query: Query =
-//!     Unstructured::new(&[9, 8, 7, 6, 5]).arbitrary_in(&mut SqlCx::new(&index, 4)).unwrap();
+//!     Unstructured::new(&[9, 8, 7, 6, 5]).plausible_in(&mut SqlCx::new(&index, 4)).unwrap();
 //! println!("{query}");
 //! ```
 //!
@@ -131,7 +131,7 @@ impl<'i, 'cat> SqlCx<'i, 'cat> {
     }
     fn expr<'a>(&mut self, u: &mut Unstructured<'a>, ty: Ty) -> Result<Expr> {
         let old = std::mem::replace(&mut self.want, ty);
-        let r = self.deeper(|cx| u.arbitrary_in::<ExprKind, _>(cx));
+        let r = self.deeper(|cx| u.plausible_in::<ExprKind, _>(cx));
         self.want = old;
         Ok(Expr { ty, kind: Box::new(r?) })
     }
@@ -212,13 +212,13 @@ fn any_expr<'a>(u: &mut Unstructured<'a>, cx: &mut SqlCx) -> Result<Expr> {
 }
 fn scalar<'a>(u: &mut Unstructured<'a>, cx: &mut SqlCx) -> Result<Query> {
     cx.want_row = Some(cx.want);
-    u.arbitrary_in(cx)
+    u.plausible_in(cx)
 }
 
 #[derive(Debug, Clone)]
 struct Literal(String);
 impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for Literal {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
         let cat = cx.ix.cat;
         let text = match (&cat[cx.want].kind, cat.as_builtin(cx.want)) {
             (TypeKind::Enum { labels }, _) if !labels.is_empty() => {
@@ -252,7 +252,7 @@ impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for Literal {
 #[derive(Debug, Clone)]
 struct ColumnRef(String, String);
 impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for ColumnRef {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
         let c: Vec<_> = cx.columns().filter(|c| c.2 == cx.want).collect();
         let (t, c, _) = *u.choose(&c)?;
         Ok(ColumnRef(t.into(), c.into()))
@@ -266,7 +266,7 @@ struct OpCall {
     right: Expr,
 }
 impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for OpCall {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
         let o = &cx.ix.cat[*u.choose(&cx.ix.ops[&cx.want])?];
         Ok(OpCall {
             name: format!("OPERATOR({}.{})", q(&cx.ix.cat[o.schema].name), o.name),
@@ -289,7 +289,7 @@ impl FuncCall {
     }
 }
 impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for FuncCall {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
         let h = *u.choose(&cx.ix.funcs[&cx.want])?;
         Self::of(u, cx, h)
     }
@@ -298,7 +298,7 @@ impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for FuncCall {
 #[derive(Debug, Clone)]
 struct CastExpr(Expr, String);
 impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for CastExpr {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
         let (to, from) = (cx.want, *u.choose(&cx.ix.casts[&cx.want])?);
         Ok(CastExpr(cx.expr(u, from)?, TypeName(cx.ix.cat, to).to_string()))
     }
@@ -341,7 +341,7 @@ impl Query {
 
 impl<'a, 'i, 'cat> Plausible<'a, SqlCx<'i, 'cat>> for Query {
     /// FROM first, although SQL writes it second: it decides what everything else can say.
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut SqlCx<'i, 'cat>) -> Result<Self> {
         let row = cx.want_row.take();
         cx.levels.push(vec![]);
         let r = Self::body(u, cx, row);
@@ -367,7 +367,7 @@ impl Query {
             let (source, columns) = if cx.depth > 1 && u.ratio(1, 4)? {
                 // A derived table sees the outer queries, but not its siblings.
                 let siblings = std::mem::take(&mut cx.levels[me]);
-                let sub = cx.deeper(|cx| u.arbitrary_in::<Query, _>(cx));
+                let sub = cx.deeper(|cx| u.plausible_in::<Query, _>(cx));
                 cx.levels[me] = siblings;
                 let sub = sub?;
                 let cols = sub

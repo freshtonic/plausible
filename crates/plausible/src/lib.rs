@@ -27,14 +27,14 @@ pub use plausible_derive::Plausible;
 /// struct Table(String);
 ///
 /// impl<'a> Plausible<'a, Catalog> for Table {
-///     fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut Catalog) -> Result<Self> {
+///     fn plausible_in(u: &mut Unstructured<'a>, cx: &mut Catalog) -> Result<Self> {
 ///         Ok(Table(u.choose(&cx.tables)?.clone()))
 ///     }
 /// }
 ///
 /// let mut catalog = Catalog { tables: vec!["users".into(), "orders".into()] };
 /// let mut u = Unstructured::new(&[7, 1, 9, 3, 5]);
-/// let picks: Vec<(Table, u8)> = u.arbitrary_in(&mut catalog)?;
+/// let picks: Vec<(Table, u8)> = u.plausible_in(&mut catalog)?;
 /// assert!(picks.iter().all(|(table, _)| catalog.tables.contains(&table.0)));
 /// # Ok::<(), plausible::Error>(())
 /// ```
@@ -53,7 +53,7 @@ pub use plausible_derive::Plausible;
 )]
 pub trait Plausible<'a, C: ?Sized>: Sized {
     /// Generates a value of `Self` that makes sense in `cx`.
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self>;
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self>;
 }
 
 mod sealed {
@@ -64,14 +64,14 @@ mod sealed {
 /// Contextual methods for [`Unstructured`].
 pub trait UnstructuredExt<'a>: sealed::Sealed {
     /// Generates a value in a context: [`Unstructured::arbitrary`], with a context.
-    fn arbitrary_in<T, C>(&mut self, cx: &mut C) -> Result<T>
+    fn plausible_in<T, C>(&mut self, cx: &mut C) -> Result<T>
     where
         T: Plausible<'a, C>,
         C: ?Sized;
 
     /// Generates a collection, one element at a time. It ends at random, or when the bytes run
     /// out: [`Unstructured::arbitrary_iter`], with a context.
-    fn arbitrary_collection_in<T, C, B>(&mut self, cx: &mut C) -> Result<B>
+    fn plausible_collection_in<T, C, B>(&mut self, cx: &mut C) -> Result<B>
     where
         T: Plausible<'a, C>,
         C: ?Sized,
@@ -79,22 +79,22 @@ pub trait UnstructuredExt<'a>: sealed::Sealed {
 }
 
 impl<'a> UnstructuredExt<'a> for Unstructured<'a> {
-    fn arbitrary_in<T, C>(&mut self, cx: &mut C) -> Result<T>
+    fn plausible_in<T, C>(&mut self, cx: &mut C) -> Result<T>
     where
         T: Plausible<'a, C>,
         C: ?Sized,
     {
-        T::arbitrary_in(self, cx)
+        T::plausible_in(self, cx)
     }
 
-    fn arbitrary_collection_in<T, C, B>(&mut self, cx: &mut C) -> Result<B>
+    fn plausible_collection_in<T, C, B>(&mut self, cx: &mut C) -> Result<B>
     where
         T: Plausible<'a, C>,
         C: ?Sized,
         B: FromIterator<T>,
     {
         std::iter::from_fn(|| match self.arbitrary::<bool>() {
-            Ok(true) => Some(T::arbitrary_in(self, cx)),
+            Ok(true) => Some(T::plausible_in(self, cx)),
             Ok(false) => None,
             Err(error) => Some(Err(error)),
         })
@@ -110,7 +110,7 @@ impl<'a> UnstructuredExt<'a> for Unstructured<'a> {
 pub struct Plain<T>(pub T);
 
 impl<'a, C: ?Sized, T: Arbitrary<'a>> Plausible<'a, C> for Plain<T> {
-    fn arbitrary_in(u: &mut Unstructured<'a>, _: &mut C) -> Result<Self> {
+    fn plausible_in(u: &mut Unstructured<'a>, _: &mut C) -> Result<Self> {
         T::arbitrary(u).map(Plain)
     }
 }

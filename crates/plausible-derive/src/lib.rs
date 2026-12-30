@@ -195,7 +195,7 @@ fn expand(input: DeriveInput) -> Result<TokenStream> {
     Ok(quote! {
         #[automatically_derived]
         impl #impl_generics ::plausible::Plausible<'__arb, #cx> for #name #type_generics #where_clause {
-            fn arbitrary_in(
+            fn plausible_in(
                 __u: &mut ::plausible::Unstructured<'__arb>,
                 __cx: &mut #cx,
             ) -> ::plausible::Result<Self> {
@@ -301,7 +301,7 @@ fn field(field: &syn::Field, cx: &Type) -> Result<TokenStream> {
     // The span puts "cannot be generated in the context" on the type of the field.
     Ok(source.unwrap_or_else(|| {
         quote::quote_spanned!(syn::spanned::Spanned::span(ty)=>
-            <#ty as ::plausible::Plausible<'__arb, #cx>>::arbitrary_in(__u, __cx)?)
+            <#ty as ::plausible::Plausible<'__arb, #cx>>::plausible_in(__u, __cx)?)
     }))
 }
 

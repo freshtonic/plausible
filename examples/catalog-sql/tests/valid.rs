@@ -21,7 +21,7 @@ fn statements_are_valid_in_the_catalog() {
         .take(512)
         .collect();
         let query: Query =
-            Unstructured::new(&bytes).arbitrary_in(&mut SqlCx::new(&index, 5)).unwrap();
+            Unstructured::new(&bytes).plausible_in(&mut SqlCx::new(&index, 5)).unwrap();
         let sql = query.to_string();
         match analyzer.analyze_sql(&sql, &[], &Session::new()) {
             Ok(analysis) => {

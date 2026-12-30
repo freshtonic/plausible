@@ -44,7 +44,7 @@ struct Order {
 
 let mut shop = Shop { customers: vec![17, 42], coupons: vec![] };
 let bytes = [3, 141, 59, 26, 53, 58, 97, 93, 23, 84];
-let order: Order = Unstructured::new(&bytes).arbitrary_in(&mut shop)?;
+let order: Order = Unstructured::new(&bytes).plausible_in(&mut shop)?;
 
 assert!(shop.customers.contains(&order.customer));
 assert!(!matches!(order.discount, Discount::Coupon(_)));
@@ -57,7 +57,7 @@ There is one trait:
 
 ```rust,ignore
 pub trait Plausible<'a, C: ?Sized>: Sized {
-    fn arbitrary_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self>;
+    fn plausible_in(u: &mut Unstructured<'a>, cx: &mut C) -> Result<Self>;
 }
 ```
 
@@ -97,7 +97,7 @@ first variant that is possible. Also keep a depth limit in the context of a recu
 ```rust,ignore
 fuzz_target!(|data: &[u8]| {
     let mut shop = Shop { customers: vec![17, 42], coupons: vec!["SPRING".into()] };
-    if let Ok(order) = Unstructured::new(data).arbitrary_in::<Order, _>(&mut shop) {
+    if let Ok(order) = Unstructured::new(data).plausible_in::<Order, _>(&mut shop) {
         place(order);
     }
 });
